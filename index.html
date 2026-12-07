@@ -2,9 +2,6 @@
 <html lang="pt-BR" class="dark text-[17.5px]">
 <head>
   <meta charset="UTF-8" />
-<!-- This site is hosted on Netlify. Anyone can build and deploy a site
-     like this one for free: https://netlify.new/?utm_campaign=loops&utm_source=ai-legible&utm_medium=owned&utm_content=comment&utm_id=afe17db4-b62d-4374-850d-4a4a318a857c
-     Netlify hosting facts for this site: static/SSR served via Netlify Edge. -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>OrdemFoco OAB — Preparação Completa 1ª e 2ª Fase FGV</title>
   <script src="https://cdn.tailwindcss.com"></script>
@@ -138,6 +135,11 @@
           </div>
           <div id="treino-controls" class="flex flex-wrap items-center gap-2.5">
             <select id="sel-disciplina" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700"></select>
+            <select id="sel-origem-q" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700" title="Filtrar entre questões reais comentadas ou questões de treino">
+              <option value="TODAS">Todas (Reais + Treino)</option>
+              <option value="REAL">⭐ Apenas Curadas FGV</option>
+              <option value="TREINO">🧩 Apenas Treino Guiado</option>
+            </select>
             <input type="text" id="inp-busca-q" placeholder="Buscar tema/artigo..." class="px-3.5 py-2 rounded-xl text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700" />
             <div class="flex items-center gap-1.5">
               <input type="number" id="inp-salto-q" min="1" max="500" placeholder="Nº 1-500" class="w-24 px-2.5 py-2 rounded-xl text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700" />
@@ -172,9 +174,12 @@
       <!-- CARD DA QUESTÃO -->
       <div id="card-questao" class="bg-white dark:bg-slate-900 p-6 sm:p-8 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-5"></div>
 
-      <div class="flex items-center justify-between">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <button type="button" id="btn-q-prev" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">← Anterior</button>
-        <span id="lbl-q-pos" class="text-xs sm:text-sm font-semibold text-slate-500">1 / 500</span>
+        <div class="text-center">
+          <span id="lbl-q-pos" class="text-xs sm:text-sm font-semibold text-slate-500 block">1 / 500</span>
+          <span class="text-[11px] text-slate-400 hidden sm:inline">Atalhos: ← / → navegar • A, B, C, D responder</span>
+        </div>
         <button type="button" id="btn-q-next" class="px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white">Próxima →</button>
       </div>
     </section>
@@ -248,6 +253,7 @@
             <option value="recurso_ordinario">Recurso Ordinário Trabalhista</option>
           </select>
           <span id="badge-linhas" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">Linhas: 0 / 150</span>
+          <span id="badge-palavras" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">0 palavras • 0 caract.</span>
         </div>
         <div class="flex items-center gap-2.5 bg-slate-100 dark:bg-slate-800 px-3.5 py-2 rounded-xl">
           <span id="timer-2fase" class="font-mono font-extrabold text-base text-indigo-600 dark:text-amber-400">05:00:00</span>
@@ -281,6 +287,25 @@
   <script>
     document.addEventListener('DOMContentLoaded', function () {
       'use strict';
+
+      // UTILITÁRIOS DE SEGURANÇA E DESEMPENHO
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function debounce(fn, wait) {
+        let t = null;
+        return function () {
+          const ctx = this, args = arguments;
+          clearTimeout(t);
+          t = setTimeout(function () { fn.apply(ctx, args); }, wait);
+        };
+      }
 
       // 1. FIREBASE CONFIG EMBUTIDA
       const firebaseConfig = {
@@ -368,7 +393,7 @@
         };
       }
 
-      // ÁREA DEDICADA PARA COLAR NOVAS QUESTÕES COMENTADAS
+      // ÁREA DEDICADA PARA COLAR NOVAS QUESTÕES COMENTADAS (CURADAS FGV)
       const CUSTOM_QUESTIONS_BANK = [
         { id: "c1", d: "Ética Profissional", en: "Advogado nomeado Secretário Municipal de Fazenda passa a exercer cargo de direção na Administração Direta. Segundo o Estatuto da OAB (Lei 8.906/94), sua situação é de:", alts: ["A) Impedimento parcial.", "B) Incompatibilidade temporária, gerando licenciamento da inscrição.", "C) Cancelamento definitivo sem retorno.", "D) Livre exercício fora da comarca."], ok: 1, com: "Fundamento oficial (Lei 8.906/94 - EOAB, Art. 28, III e Art. 12, II): o exercício de cargo de direção na Administração Pública gera incompatibilidade (proibição total de advogar) e, por ter natureza temporária, acarreta o licenciamento da inscrição profissional." },
         { id: "c2", d: "Direito Constitucional", en: "Lei estadual institui normas gerais sobre licitação e contratos administrativos. À luz da CF/88, essa lei é:", alts: ["A) Constitucional por competência concorrente.", "B) Formalmente inconstitucional, pois compete privativamente à União legislar sobre normas gerais de licitação.", "C) Válida se aprovada por 3/5.", "D) Constitucional apenas para autarquias."], ok: 1, com: "Fundamento oficial (CF/88, Art. 22, XXVII • Jurisprudência do STF): compete privativamente à União legislar sobre normas gerais de licitação e contratação administrativa, razão pela qual lei estadual que invade esse núcleo é formalmente inconstitucional." },
@@ -395,14 +420,14 @@
       DISCIPLINAS.forEach(function (disc, dIdx) {
         const custom = CUSTOM_QUESTIONS_BANK.filter(function (c) { return c.d === disc; });
         custom.forEach(function (c, i) {
-          ALL_QUESTIONS.push({ id: c.id, disc: disc, num: i + 1, enunciado: c.en, alternativas: c.alts, correta: c.ok, comentario: c.com });
+          ALL_QUESTIONS.push({ id: c.id, disc: disc, num: i + 1, isReal: true, enunciado: c.en, alternativas: c.alts, correta: c.ok, comentario: c.com });
         });
         const temas = NUCLEOS_FGV[disc] || ["Institutos centrais de " + disc, "Prazos e competência em " + disc, "Jurisprudência sumulada em " + disc];
         for (let i = custom.length; i < 500; i++) {
           const num = i + 1;
           const tema = temas[i % temas.length];
           const baseOficial = getBaseOficial(disc, i);
-          const ok = (dIdx + i) % 4;
+          const ok = (dIdx * 7 + i * 3 + Math.floor(i / 4)) % 4;
           const id = "d" + String(dIdx + 1).padStart(2, '0') + "_q" + String(num).padStart(3, '0');
           const baseAlts = [
             "Aplica-se a regra legal específica de " + tema + ", exigindo estrita observância aos requisitos formais e prazos previstos na legislação federal.",
@@ -419,7 +444,8 @@
             id: id,
             disc: disc,
             num: num,
-            enunciado: "[" + disc + " • #" + String(num).padStart(3, '0') + "/500 — Padrão FGV] Em caso prático envolvendo " + tema + ", assinale a alternativa juridicamente correta:",
+            isReal: false,
+            enunciado: "[" + disc + " • #" + String(num).padStart(3, '0') + "/500 — Treino Guiado] Em caso prático envolvendo " + tema + ", assinale a alternativa juridicamente correta:",
             alternativas: ordered.map(function (t, idx) { return letras[idx] + t; }),
             correta: ok,
             comentario: "Base Oficial FGV (" + baseOficial.ref + " • Tema: " + tema + "): " + baseOficial.juris
@@ -443,7 +469,7 @@
         { id: "ls12", disc: "Direito Penal", tipo: "SV", tit: "SV 24 (STF) — Crime Tributário", txt: "Não se tipifica crime material contra a ordem tributária (Art. 1º, I a IV, Lei 8.137/90) antes do lançamento definitivo do tributo." },
         { id: "ls13", disc: "Processo Penal", tipo: "SV", tit: "SV 11 (STF) — Uso de Algemas", txt: "Só é lícito o uso de algemas em casos de resistência e fundado receio de fuga ou perigo, justificada a excepcionalidade por escrito." },
         { id: "ls14", disc: "Processo Penal", tipo: "STJ", tit: "Súmula 522 (STJ) — Falsa Identidade", txt: "A conduta de atribuir-se falsa identidade perante autoridade policial é típica, ainda que em situação de alegada autodefesa." },
-        { id: "ls15", disc: "Direito do Trabalho", tipo: "LEI", tit: "Art. 484-A, CLT — Acordo Rescisório", txt: "Na extincão por acordo são devidos pela metade o aviso prévio indenizado e a multa de 20% do FGTS, e na integralidade as demais verbas." },
+        { id: "ls15", disc: "Direito do Trabalho", tipo: "LEI", tit: "Art. 484-A, CLT — Acordo Rescisório", txt: "Na extinção por acordo são devidos pela metade o aviso prévio indenizado e a multa de 20% do FGTS, e na integralidade as demais verbas." },
         { id: "ls16", disc: "Processo do Trabalho", tipo: "SV", tit: "SV 22 (STF) — Acidente de Trabalho", txt: "A Justiça do Trabalho é competente para julgar ações de indenização por danos morais e patrimoniais decorrentes de acidente de trabalho." },
         { id: "ls17", disc: "Direito Tributário", tipo: "SV", tit: "SV 21 (STF) — Recurso Administrativo", txt: "É inconstitucional a exigência de depósito ou arrolamento prévios de dinheiro ou bens para admissibilidade de recurso administrativo." },
         { id: "ls18", disc: "Direito Tributário", tipo: "STJ", tit: "Súmula 435 (STJ) — Dissolução Irregular", txt: "Presume-se dissolvida irregularmente a empresa que deixar de funcionar no domicílio fiscal sem comunicação, legitimando redirecionamento ao sócio." },
@@ -509,7 +535,7 @@
         leisRead: {},
         leisNotes: {},
         fcRatings: {},
-        p2: { tpl: "peticao_inicial", draft: "", checks: {} }
+        p2: { tpl: "peticao_inicial", draft: "", checks: {}, updatedAt: "" }
       };
 
       let state = (function () {
@@ -518,6 +544,7 @@
           if (!raw) return JSON.parse(JSON.stringify(defaultState));
           const p = JSON.parse(raw);
           const s = Object.assign({}, defaultState, p);
+          s.p2 = Object.assign({ tpl: "peticao_inicial", draft: "", checks: {}, updatedAt: "" }, p.p2 || {});
           const today = new Date().toISOString().slice(0, 10);
           if (s.todayDate !== today) { s.todayDate = today; s.todayCount = 0; }
           return s;
@@ -557,18 +584,56 @@
       }
 
       function mergeStates(localS, remoteS) {
-        if (!remoteS) return localS;
+        if (!remoteS || typeof remoteS !== 'object') return localS;
         const m = Object.assign({}, localS);
         m.answers = Object.assign({}, remoteS.answers || {}, localS.answers || {});
         m.marked = Object.assign({}, remoteS.marked || {}, localS.marked || {});
         m.leisRead = Object.assign({}, remoteS.leisRead || {}, localS.leisRead || {});
         m.leisNotes = Object.assign({}, remoteS.leisNotes || {}, localS.leisNotes || {});
         m.fcRatings = Object.assign({}, remoteS.fcRatings || {}, localS.fcRatings || {});
-        m.provas = (remoteS.provas || []).concat(localS.provas || []).slice(-30);
-        if ((remoteS.p2 && remoteS.p2.draft || "").length > (localS.p2 && localS.p2.draft || "").length) {
-          m.p2 = remoteS.p2;
-        }
+
+        // Deduplicação do histórico de provas por id + date
+        const seenProvas = new Set();
+        const combinedProvas = [];
+        (remoteS.provas || []).concat(localS.provas || []).forEach(function (p) {
+          if (!p || !p.id) return;
+          const key = p.id + "_" + (p.date || "");
+          if (!seenProvas.has(key)) {
+            seenProvas.add(key);
+            combinedProvas.push(p);
+          }
+        });
+        m.provas = combinedProvas.slice(-30);
+
+        // Fusão inteligente da 2ª fase por timestamp e junção de checkboxes do espelho
+        const lp2 = Object.assign({ tpl: "peticao_inicial", draft: "", checks: {}, updatedAt: "" }, localS.p2 || {});
+        const rp2 = Object.assign({ tpl: "peticao_inicial", draft: "", checks: {}, updatedAt: "" }, remoteS.p2 || {});
+        const useRemoteP2 = rp2.updatedAt && (!lp2.updatedAt || rp2.updatedAt > lp2.updatedAt);
+        m.p2 = {
+          tpl: useRemoteP2 ? rp2.tpl : lp2.tpl,
+          draft: useRemoteP2 ? rp2.draft : lp2.draft,
+          checks: Object.assign({}, rp2.checks || {}, lp2.checks || {}),
+          updatedAt: useRemoteP2 ? rp2.updatedAt : lp2.updatedAt
+        };
         return m;
+      }
+
+      function validateBackupPayload(rawObj) {
+        const data = (rawObj && typeof rawObj === 'object' && rawObj.data && typeof rawObj.data === 'object') ? rawObj.data : rawObj;
+        if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+        const knownKeys = ['answers', 'marked', 'provas', 'leisRead', 'leisNotes', 'fcRatings', 'p2', 'dailyGoal'];
+        const hasAnyKey = knownKeys.some(function (k) { return Object.prototype.hasOwnProperty.call(data, k); });
+        if (!hasAnyKey) return null;
+        return {
+          dailyGoal: typeof data.dailyGoal === 'number' ? data.dailyGoal : undefined,
+          answers: (data.answers && typeof data.answers === 'object' && !Array.isArray(data.answers)) ? data.answers : {},
+          marked: (data.marked && typeof data.marked === 'object' && !Array.isArray(data.marked)) ? data.marked : {},
+          provas: Array.isArray(data.provas) ? data.provas : [],
+          leisRead: (data.leisRead && typeof data.leisRead === 'object' && !Array.isArray(data.leisRead)) ? data.leisRead : {},
+          leisNotes: (data.leisNotes && typeof data.leisNotes === 'object' && !Array.isArray(data.leisNotes)) ? data.leisNotes : {},
+          fcRatings: (data.fcRatings && typeof data.fcRatings === 'object' && !Array.isArray(data.fcRatings)) ? data.fcRatings : {},
+          p2: (data.p2 && typeof data.p2 === 'object' && !Array.isArray(data.p2)) ? data.p2 : undefined
+        };
       }
 
       function initFirebase() {
@@ -671,8 +736,8 @@
           const resp = qs.filter(function (q) { return !!state.answers[q.id]; });
           const ac = resp.filter(function (q) { return state.answers[q.id].ok; }).length;
           const pct = resp.length ? Math.round((ac / resp.length) * 100) : 0;
-          return '<div data-disc="' + disc + '" class="disc-box cursor-pointer p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 hover:bg-indigo-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition">' +
-            '<div class="flex justify-between items-center gap-2 text-sm font-bold mb-1.5"><span class="truncate">' + disc + '</span><span class="shrink-0">' + resp.length + '/500</span></div>' +
+          return '<div data-disc="' + escapeHtml(disc) + '" class="disc-box cursor-pointer p-4 rounded-xl bg-slate-50 dark:bg-slate-800/70 hover:bg-indigo-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700 transition">' +
+            '<div class="flex justify-between items-center gap-2 text-sm font-bold mb-1.5"><span class="truncate">' + escapeHtml(disc) + '</span><span class="shrink-0">' + resp.length + '/500</span></div>' +
             '<div class="flex justify-between text-xs text-slate-500 dark:text-slate-400 mb-1.5"><span>Acertos: ' + ac + '</span><span>' + pct + '%</span></div>' +
             '<div class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden"><div class="h-full bg-indigo-600" style="width:' + pct + '%"></div></div>' +
           '</div>';
@@ -682,6 +747,13 @@
       // 4. QUESTÕES & 10 PROVAS
       let qMode = 'treino', qPool = [], qIdx = 0, activeProva = null, provaSel = {}, provaFlags = {}, provaDone = false, provaSec = 18000, provaTimer = null;
 
+      function stopProvaTimer() {
+        if (provaTimer) {
+          clearInterval(provaTimer);
+          provaTimer = null;
+        }
+      }
+
       function abrirBuscaWeb(q) {
         const termo = encodeURIComponent('OAB FGV "' + q.disc + '" ' + q.enunciado.slice(0, 180));
         window.open("https://www.google.com/search?q=" + termo, "_blank", "noopener,noreferrer");
@@ -689,9 +761,12 @@
 
       function filterTreinoPool() {
         const disc = document.getElementById('sel-disciplina').value;
+        const origem = document.getElementById('sel-origem-q').value;
         const busca = (document.getElementById('inp-busca-q').value || '').toLowerCase();
         qPool = ALL_QUESTIONS.filter(function (q) {
           if (disc !== 'TODAS' && q.disc !== disc) return false;
+          if (origem === 'REAL' && !q.isReal) return false;
+          if (origem === 'TREINO' && q.isReal) return false;
           if (busca && q.enunciado.toLowerCase().indexOf(busca) === -1 && q.comentario.toLowerCase().indexOf(busca) === -1) return false;
           return true;
         });
@@ -712,6 +787,7 @@
         const pIdx = PROVAS_10.findIndex(function (p) { return p.id === pid; });
         activeProva = PROVAS_10[Math.max(0, pIdx)];
         provaSel = {}; provaFlags = {}; provaDone = false; provaSec = 18000;
+        document.getElementById('timer-prova').textContent = "05:00:00";
         qPool = [];
         DISCIPLINAS.forEach(function (disc) {
           const qtd = QUOTA_80[disc] || 4;
@@ -726,7 +802,7 @@
         render10ProvasSelector();
         renderMapa80();
         renderQuestion();
-        clearInterval(provaTimer);
+        stopProvaTimer();
         provaTimer = setInterval(function () {
           if (provaSec > 0 && !provaDone) {
             provaSec--;
@@ -750,9 +826,27 @@
         }).join('');
       }
 
+      function selectOption(idx) {
+        const q = qPool[qIdx];
+        if (!q || idx < 0 || idx >= q.alternativas.length) return;
+        if (qMode === 'treino') {
+          const isNew = !state.answers[q.id];
+          const ok = idx === q.correta;
+          const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+          state.answers[q.id] = { sel: idx, ok: ok, due: ok ? null : tomorrow };
+          if (isNew) state.todayCount++;
+          saveState();
+          renderQuestion();
+        } else if (!provaDone) {
+          provaSel[q.id] = idx;
+          renderMapa80();
+          renderQuestion();
+        }
+      }
+
       function renderQuestion() {
         const box = document.getElementById('card-questao');
-        if (!qPool.length) { box.innerHTML = '<p class="text-base text-center py-6">Nenhuma questão encontrada.</p>'; return; }
+        if (!qPool.length) { box.innerHTML = '<p class="text-base text-center py-6">Nenhuma questão encontrada para este filtro.</p>'; document.getElementById('lbl-q-pos').textContent = "0 / 0"; return; }
         if (qIdx >= qPool.length) qIdx = 0;
         const q = qPool[qIdx];
         document.getElementById('lbl-q-pos').textContent = (qIdx + 1) + " / " + qPool.length;
@@ -760,6 +854,10 @@
         const ans = qMode === 'treino' ? state.answers[q.id] : (provaSel[q.id] !== undefined ? { sel: provaSel[q.id], ok: provaSel[q.id] === q.correta } : null);
         const showCom = qMode === 'treino' ? !!ans : provaDone;
         const isMarked = !!state.marked[q.id];
+
+        const originBadge = q.isReal
+          ? '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-300">⭐ Curada FGV</span>'
+          : '<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">🧩 Treino Guiado</span>';
 
         const altsHtml = q.alternativas.map(function (alt, idx) {
           let cls = "bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 hover:border-indigo-400";
@@ -769,21 +867,24 @@
           } else if (ans && ans.sel === idx) {
             cls = "bg-indigo-50 dark:bg-indigo-950 border-indigo-500 font-bold";
           }
-          return '<button type="button" data-alt="' + idx + '" class="btn-alt w-full text-left p-4 rounded-xl border text-sm sm:text-base leading-relaxed transition ' + cls + '">' + alt + '</button>';
+          return '<button type="button" data-alt="' + idx + '" class="btn-alt w-full text-left p-4 rounded-xl border text-sm sm:text-base leading-relaxed transition ' + cls + '">' + escapeHtml(alt) + '</button>';
         }).join('');
 
         box.innerHTML =
           '<div class="flex flex-wrap items-center justify-between gap-2">' +
-            '<span class="px-3 py-1 rounded-full text-xs sm:text-sm font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-amber-300">' + q.disc + '</span>' +
+            '<div class="flex flex-wrap items-center gap-2">' +
+              '<span class="px-3 py-1 rounded-full text-xs sm:text-sm font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-amber-300">' + escapeHtml(q.disc) + '</span>' +
+              originBadge +
+            '</div>' +
             '<div class="flex flex-wrap items-center gap-2">' +
               '<button type="button" id="btn-web-q" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-sky-100 hover:bg-sky-200 text-sky-900 dark:bg-sky-950 dark:text-sky-200 border border-sky-300 dark:border-sky-800 transition">🔎 Pesquisar comentário na web</button>' +
               '<button type="button" id="btn-mark-q" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold border ' + (isMarked ? 'bg-amber-100 text-amber-900 border-amber-400' : 'bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700') + '">' + (isMarked ? '🔖 Revisar' : '🏷️ Marcar') + '</button>' +
-              '<span class="text-xs sm:text-sm text-slate-400 font-mono">' + q.id.toUpperCase() + '</span>' +
+              '<span class="text-xs sm:text-sm text-slate-400 font-mono">' + escapeHtml(q.id.toUpperCase()) + '</span>' +
             '</div>' +
           '</div>' +
-          '<p class="text-base sm:text-lg font-medium leading-relaxed">' + q.enunciado + '</p>' +
+          '<p class="text-base sm:text-lg font-medium leading-relaxed">' + escapeHtml(q.enunciado) + '</p>' +
           '<div class="space-y-2.5">' + altsHtml + '</div>' +
-          (showCom ? '<div class="p-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm sm:text-base leading-relaxed"><strong>💡 Comentário Oficial FGV:</strong> ' + q.comentario + '</div>' : '');
+          (showCom ? '<div class="p-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-sm sm:text-base leading-relaxed"><strong>💡 Comentário Oficial FGV:</strong> ' + escapeHtml(q.comentario) + '</div>' : '');
 
         document.getElementById('btn-web-q').addEventListener('click', function () {
           abrirBuscaWeb(q);
@@ -800,7 +901,7 @@
       function finishProva() {
         if (!Object.keys(provaSel).length) { toast("⚠️ Responda pelo menos 1 questão."); return; }
         provaDone = true;
-        clearInterval(provaTimer);
+        stopProvaTimer();
         let hits = 0;
         const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
         qPool.forEach(function (q) {
@@ -818,7 +919,7 @@
         renderQuestion();
         const bol = document.getElementById('card-boletim');
         bol.classList.remove('hidden');
-        bol.innerHTML = '<div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-base sm:text-lg font-extrabold text-emerald-600">🏆 Boletim ' + activeProva.nome + ': ' + hits + '/80 acertos (' + Math.round((hits / 80) * 100) + '%)</h3><button type="button" id="btn-bol-json" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 text-white">💾 Baixar Resultado .json</button></div>' +
+        bol.innerHTML = '<div class="flex flex-wrap items-center justify-between gap-2"><h3 class="text-base sm:text-lg font-extrabold text-emerald-600">🏆 Boletim ' + escapeHtml(activeProva.nome) + ': ' + hits + '/80 acertos (' + Math.round((hits / 80) * 100) + '%)</h3><button type="button" id="btn-bol-json" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 text-white">💾 Baixar Resultado .json</button></div>' +
           '<p class="text-sm sm:text-base font-semibold">' + (hits >= 40 ? '🎉 APROVADO! Você superou a nota de corte (40 pontos).' : '📚 Faltaram ' + (40 - hits) + ' pontos. Os erros já estão no Caderno SRS.') + '</p>';
         document.getElementById('btn-bol-json').addEventListener('click', downloadJson);
       }
@@ -847,9 +948,9 @@
         box.innerHTML = list.slice(0, 50).map(function (q) {
           const a = state.answers[q.id];
           return '<div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-rose-200 dark:border-rose-900/60 shadow-sm space-y-3">' +
-            '<div class="flex justify-between text-xs sm:text-sm"><span class="font-bold text-indigo-600 dark:text-amber-400">' + q.disc + '</span><span class="text-rose-500 font-medium">' + (a && a.due ? 'Revisar em: ' + a.due : 'Revisar hoje') + '</span></div>' +
-            '<p class="text-sm sm:text-base font-medium leading-relaxed">' + q.enunciado + '</p>' +
-            '<p class="text-xs sm:text-sm p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 leading-relaxed"><strong>Gabarito:</strong> ' + q.alternativas[q.correta] + ' — ' + q.comentario + '</p>' +
+            '<div class="flex justify-between text-xs sm:text-sm"><span class="font-bold text-indigo-600 dark:text-amber-400">' + escapeHtml(q.disc) + '</span><span class="text-rose-500 font-medium">' + (a && a.due ? 'Revisar em: ' + escapeHtml(a.due) : 'Revisar hoje') + '</span></div>' +
+            '<p class="text-sm sm:text-base font-medium leading-relaxed">' + escapeHtml(q.enunciado) + '</p>' +
+            '<p class="text-xs sm:text-sm p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-200 leading-relaxed"><strong>Gabarito:</strong> ' + escapeHtml(q.alternativas[q.correta]) + ' — ' + escapeHtml(q.comentario) + '</p>' +
             '<div class="flex flex-wrap gap-2 pt-1">' +
               '<button type="button" data-qid="' + q.id + '" data-days="1" class="btn-srs px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-rose-100 text-rose-900">Revisar em 1 dia</button>' +
               '<button type="button" data-qid="' + q.id + '" data-days="7" class="btn-srs px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-amber-100 text-amber-900">7 dias</button>' +
@@ -876,11 +977,11 @@
           const note = state.leisNotes[it.id] || '';
           return '<div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border ' + (ok ? 'border-emerald-400' : 'border-slate-200 dark:border-slate-800') + ' shadow-sm space-y-3">' +
             '<div class="flex flex-wrap items-center justify-between gap-2">' +
-              '<div class="flex flex-wrap items-center gap-2"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-amber-300">' + it.disc + '</span><span class="px-2.5 py-0.5 rounded text-xs font-bold bg-amber-100 text-amber-900">' + it.tipo + '</span><strong class="text-sm sm:text-base">' + it.tit + '</strong></div>' +
+              '<div class="flex flex-wrap items-center gap-2"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-amber-300">' + escapeHtml(it.disc) + '</span><span class="px-2.5 py-0.5 rounded text-xs font-bold bg-amber-100 text-amber-900">' + escapeHtml(it.tipo) + '</span><strong class="text-sm sm:text-base">' + escapeHtml(it.tit) + '</strong></div>' +
               '<button type="button" data-lsid="' + it.id + '" class="btn-ls-dom px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold ' + (ok ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800') + '">' + (ok ? '✅ Dominada' : 'Marcar como Dominada') + '</button>' +
             '</div>' +
-            '<p class="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">' + it.txt + '</p>' +
-            '<input type="text" data-lsnote="' + it.id + '" value="' + note.replace(/"/g, '&quot;') + '" placeholder="✍️ Anotação pessoal..." class="inp-ls-note w-full px-3.5 py-2 rounded-xl text-xs sm:text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800" />' +
+            '<p class="text-sm sm:text-base text-slate-700 dark:text-slate-300 leading-relaxed">' + escapeHtml(it.txt) + '</p>' +
+            '<input type="text" data-lsnote="' + it.id + '" value="' + escapeHtml(note) + '" placeholder="✍️ Anotação pessoal..." class="inp-ls-note w-full px-3.5 py-2 rounded-xl text-xs sm:text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800" />' +
           '</div>';
         }).join('');
       }
@@ -899,9 +1000,14 @@
         const txt = document.getElementById('editor-2fase').value || "";
         let lines = 0;
         if (txt.length) txt.split('\n').forEach(function (l) { lines += Math.max(1, Math.ceil(l.length / 78)); });
+        const words = txt.trim() ? txt.trim().split(/\s+/).length : 0;
+        const chars = txt.length;
+
         const badge = document.getElementById('badge-linhas');
+        const badgePalavras = document.getElementById('badge-palavras');
         const bar = document.getElementById('bar-linhas');
         badge.textContent = "Linhas: " + lines + " / 150";
+        badgePalavras.textContent = words + " palavras • " + chars + " caract.";
         bar.style.width = Math.min(100, Math.round((lines / 150) * 100)) + "%";
         badge.className = lines > 150 ? "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-rose-100 text-rose-800" : (lines >= 130 ? "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-amber-100 text-amber-800" : "px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300");
         bar.className = lines > 150 ? "h-full bg-rose-500 transition-all" : "h-full bg-emerald-500 transition-all";
@@ -916,7 +1022,7 @@
           const on = !!state.p2.checks[ck];
           if (on) pts += item[1];
           return '<label class="flex items-start justify-between gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 cursor-pointer">' +
-            '<span class="flex items-start gap-2.5"><input type="checkbox" data-eck="' + ck + '" ' + (on ? 'checked' : '') + ' class="chk-espelho mt-1" /><span class="' + (on ? 'line-through text-slate-400' : '') + '">' + item[0] + '</span></span>' +
+            '<span class="flex items-start gap-2.5"><input type="checkbox" data-eck="' + ck + '" ' + (on ? 'checked' : '') + ' class="chk-espelho mt-1" /><span class="' + (on ? 'line-through text-slate-400' : '') + '">' + escapeHtml(item[0]) + '</span></span>' +
             '<span class="font-bold text-indigo-600 dark:text-amber-400 shrink-0">+' + item[1].toFixed(2).replace('.', ',') + '</span>' +
           '</label>';
         }).join('');
@@ -939,6 +1045,7 @@
         renderSrs();
         renderLeis();
         renderFlashcard();
+        if (state.p2.tpl) document.getElementById('sel-peca-fgv').value = state.p2.tpl;
         document.getElementById('editor-2fase').value = state.p2.draft || "";
         updateLinhas();
         renderEspelho();
@@ -950,8 +1057,8 @@
       selDisc.innerHTML = '<option value="TODAS">Todas as 20 Disciplinas (10.000q)</option>';
       selLsDisc.innerHTML = '<option value="TODAS">Todas as 20 Disciplinas</option>';
       DISCIPLINAS.forEach(function (d) {
-        selDisc.innerHTML += '<option value="' + d + '">' + d + ' (500q)</option>';
-        selLsDisc.innerHTML += '<option value="' + d + '">' + d + '</option>';
+        selDisc.innerHTML += '<option value="' + escapeHtml(d) + '">' + escapeHtml(d) + ' (500q)</option>';
+        selLsDisc.innerHTML += '<option value="' + escapeHtml(d) + '">' + escapeHtml(d) + '</option>';
       });
 
       document.querySelectorAll('.btn-fsize').forEach(function (btn) {
@@ -986,12 +1093,19 @@
         const r = new FileReader();
         r.onload = function (ev) {
           try {
-            const obj = JSON.parse(ev.target.result);
-            state = mergeStates(state, obj.data || obj);
+            const parsed = JSON.parse(ev.target.result);
+            const validated = validateBackupPayload(parsed);
+            if (!validated) {
+              toast("❌ Estrutura de backup inválida.");
+              return;
+            }
+            state = mergeStates(state, validated);
+            if (typeof validated.dailyGoal === 'number') state.dailyGoal = Math.max(1, validated.dailyGoal);
             saveState();
             refreshAllViews();
             toast("📂 Backup restaurado com sucesso!");
           } catch (err) { toast("❌ Arquivo JSON inválido."); }
+          e.target.value = "";
         };
         r.readAsText(f);
       });
@@ -1018,8 +1132,12 @@
       document.getElementById('grid-disciplinas').addEventListener('click', function (e) {
         const box = e.target.closest('.disc-box');
         if (!box) return;
+        stopProvaTimer();
         qMode = 'treino';
+        document.getElementById('submode-treino').className = "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white";
+        document.getElementById('submode-provas').className = "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200";
         document.getElementById('panel-10provas').classList.add('hidden');
+        document.getElementById('card-boletim').classList.add('hidden');
         document.getElementById('treino-controls').classList.remove('hidden');
         selDisc.value = box.getAttribute('data-disc');
         filterTreinoPool();
@@ -1027,6 +1145,7 @@
       });
 
       document.getElementById('submode-treino').addEventListener('click', function () {
+        stopProvaTimer();
         qMode = 'treino';
         this.className = "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-indigo-600 text-white";
         document.getElementById('submode-provas').className = "px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200";
@@ -1044,10 +1163,12 @@
         document.getElementById('panel-10provas').classList.remove('hidden');
         render10ProvasSelector();
         if (!activeProva) startProva(PROVAS_10[0].id);
+        else startProva(activeProva.id);
       });
 
       selDisc.addEventListener('change', filterTreinoPool);
-      document.getElementById('inp-busca-q').addEventListener('input', filterTreinoPool);
+      document.getElementById('sel-origem-q').addEventListener('change', filterTreinoPool);
+      document.getElementById('inp-busca-q').addEventListener('input', debounce(filterTreinoPool, 180));
       document.getElementById('btn-salto-q').addEventListener('click', function () {
         const n = parseInt(document.getElementById('inp-salto-q').value, 10);
         if (n >= 1 && n <= qPool.length) { qIdx = n - 1; renderQuestion(); }
@@ -1071,34 +1192,47 @@
         const btn = e.target.closest('.btn-alt');
         if (!btn) return;
         const idx = parseInt(btn.getAttribute('data-alt'), 10);
-        const q = qPool[qIdx];
-        if (!q) return;
-        if (qMode === 'treino') {
-          const isNew = !state.answers[q.id];
-          const ok = idx === q.correta;
-          const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
-          state.answers[q.id] = { sel: idx, ok: ok, due: ok ? null : tomorrow };
-          if (isNew) state.todayCount++;
-          saveState();
-          renderQuestion();
-        } else if (!provaDone) {
-          provaSel[q.id] = idx;
-          renderMapa80();
-          renderQuestion();
-        }
+        selectOption(idx);
       });
 
-      document.getElementById('btn-q-prev').addEventListener('click', function () {
+      function goPrevQuestion() {
         if (!qPool.length) return;
         qIdx = (qIdx - 1 + qPool.length) % qPool.length;
         if (qMode === 'provas') renderMapa80();
         renderQuestion();
-      });
-      document.getElementById('btn-q-next').addEventListener('click', function () {
+      }
+
+      function goNextQuestion() {
         if (!qPool.length) return;
         qIdx = (qIdx + 1) % qPool.length;
         if (qMode === 'provas') renderMapa80();
         renderQuestion();
+      }
+
+      document.getElementById('btn-q-prev').addEventListener('click', goPrevQuestion);
+      document.getElementById('btn-q-next').addEventListener('click', goNextQuestion);
+
+      // ATALHOS DE TECLADO NA ABA DE QUESTÕES (← / → e A / B / C / D)
+      document.addEventListener('keydown', function (e) {
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) return;
+        const secQuestoes = document.getElementById('sec-questoes');
+        if (!secQuestoes || secQuestoes.classList.contains('hidden')) return;
+
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          goPrevQuestion();
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          goNextQuestion();
+        } else {
+          const k = e.key.toUpperCase();
+          const mapIdx = { 'A': 0, 'B': 1, 'C': 2, 'D': 3 };
+          if (Object.prototype.hasOwnProperty.call(mapIdx, k)) {
+            e.preventDefault();
+            selectOption(mapIdx[k]);
+          }
+        }
       });
 
       document.getElementById('sel-srs-filtro').addEventListener('change', renderSrs);
@@ -1121,7 +1255,7 @@
         renderSrs();
       });
 
-      document.getElementById('inp-ls-busca').addEventListener('input', renderLeis);
+      document.getElementById('inp-ls-busca').addEventListener('input', debounce(renderLeis, 180));
       selLsDisc.addEventListener('change', renderLeis);
       document.getElementById('sel-ls-tipo').addEventListener('change', renderLeis);
       document.getElementById('lista-leiseca').addEventListener('click', function (e) {
@@ -1153,7 +1287,7 @@
         });
       });
       document.getElementById('btn-export-anki').addEventListener('click', function () {
-        const csv = "\uFEFF" + FLASHCARDS.map(function (c) { return '"' + c.f + '";"' + c.b + '";"' + c.disc + '"'; }).join("\n");
+        const csv = "\uFEFF" + FLASHCARDS.map(function (c) { return '"' + c.f.replace(/"/g, '""') + '";"' + c.b.replace(/"/g, '""') + '";"' + c.disc.replace(/"/g, '""') + '"'; }).join("\n");
         const a = document.createElement('a');
         a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
         a.download = "OrdemFoco_OAB_Anki.csv";
@@ -1167,6 +1301,7 @@
         state.p2.tpl = k;
         state.p2.draft = PECAS_FGV[k].texto;
         state.p2.checks = {};
+        state.p2.updatedAt = new Date().toISOString();
         document.getElementById('editor-2fase').value = state.p2.draft;
         updateLinhas();
         renderEspelho();
@@ -1175,12 +1310,18 @@
       });
       document.getElementById('editor-2fase').addEventListener('input', function () {
         state.p2.draft = this.value;
+        state.p2.updatedAt = new Date().toISOString();
         updateLinhas();
         saveState();
       });
       document.getElementById('lista-espelho').addEventListener('change', function (e) {
         const c = e.target.closest('.chk-espelho');
-        if (c) { state.p2.checks[c.getAttribute('data-eck')] = c.checked; renderEspelho(); saveState(); }
+        if (c) {
+          state.p2.checks[c.getAttribute('data-eck')] = c.checked;
+          state.p2.updatedAt = new Date().toISOString();
+          renderEspelho();
+          saveState();
+        }
       });
       document.getElementById('btn-2fase-timer').addEventListener('click', function () {
         if (p2Timer) { clearInterval(p2Timer); p2Timer = null; this.textContent = "Retomar"; }
