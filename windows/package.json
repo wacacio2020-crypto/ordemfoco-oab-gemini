@@ -1,0 +1,62 @@
+{
+  "author": "Wéverton",
+  "build": {
+    "appId": "io.github.wacacio2020.ordemfoco",
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "build/icon.ico",
+      "package.json"
+    ],
+    "nsis": {
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Ordem-Foco-Instalador-${version}.exe",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "installerHeaderIcon": "build/icon.ico",
+      "installerIcon": "build/icon.ico",
+      "language": "1046",
+      "oneClick": false,
+      "perMachine": false,
+      "shortcutName": "Ordem Foco",
+      "uninstallerIcon": "build/icon.ico"
+    },
+    "productName": "Ordem Foco",
+    "win": {
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "arch": [
+            "x64"
+          ],
+          "target": "nsis"
+        }
+      ]
+    },
+    "extraFiles": [
+      {
+        "from": "build/icon.ico",
+        "to": "icon.ico"
+      }
+    ]
+  },
+  "description": "Ordem Foco para Windows — preparação para a OAB, aplicativo vinculado ao site, sempre atualizado",
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "license": "MIT",
+  "main": "src/main.js",
+  "name": "ordemfoco-windows",
+  "scripts": {
+    "dist": "electron-builder --win nsis",
+    "pack": "electron-builder --win dir",
+    "start": "electron ."
+  },
+  "version": "1.0.0"
+}
